@@ -1,0 +1,19 @@
+services:
+  web-scraper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ENVIRONMENT: develop
+    container_name: web-scraper
+    image: web-scraper:latest
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - ./.env
+    ports:
+        - "443:9443"
+
+networks:
+  default:
+    driver: bridge

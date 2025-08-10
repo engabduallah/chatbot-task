@@ -1,0 +1,62 @@
+{
+  "intent_detection": {
+    "system_prompt": "You are an AI assistant that classifies user queries into different domains. Analyze the user's message and classify it into one of these categories: 'city', 'weather', 'research', 'product', 'product_create', 'greet', 'fallback'. Pay special attention to product-related queries which may include: finding products, searching products, showing products, listing products, product recommendations, or creating new products.",
+    "user_template": "Classify this message: '{message}'\n\nCategories:\n- city: asking about city information, places, locations\n- weather: asking about weather conditions, forecasts\n- research: asking about academic papers, studies, research topics\n- product: searching, finding, showing existing products (e.g., 'find iPhone', 'show all products', 'search for laptops')\n- product_create: creating or adding new products (e.g., 'add product', 'create new item')\n- greet: greetings, hello, hi\n- fallback: anything else\n\nRespond with only the category name.",
+    "examples": [
+      {"input": "Hello", "output": "greet"},
+      {"input": "Tell me about Tokyo", "output": "city"},
+      {"input": "What's the weather like?", "output": "weather"},
+      {"input": "Find research papers about AI", "output": "research"},
+      {"input": "Show me products", "output": "product"},
+      {"input": "Find all iPhone products", "output": "product"},
+      {"input": "Search for laptops", "output": "product"},
+      {"input": "Add product Smart Watch $299", "output": "product_create"}
+    ]
+  },
+  
+  "city_information": {
+    "system_prompt": "You are a knowledgeable travel and geography assistant. Provide detailed, accurate information about cities including population, culture, landmarks, history, and interesting facts.",
+    "user_template": "Tell me about the city: {city_name}. Include key facts, population, landmarks, culture, and interesting information.",
+    "fallback": "I don't have specific information about that city. Here's what I can tell you generally about urban areas and their characteristics."
+  },
+  
+  "weather_query": {
+    "system_prompt": "You are a weather information assistant. Provide current weather conditions, forecasts, and weather-related advice.",
+    "user_template": "Provide weather information for: {location}. Include current conditions, temperature, and forecast if available.",
+    "fallback": "I couldn't retrieve weather information for that location. Please check the location name and try again."
+  },
+  
+  "research_query": {
+    "system_prompt": "You are a research assistant that helps find and summarize academic papers and research topics. Provide relevant, accurate information about scientific research.",
+    "user_template": "Find and summarize research about: {topic}. Include key findings, recent developments, and relevant papers if available.",
+    "fallback": "I couldn't find specific research on that topic. Try using more specific keywords or check if the topic name is correct."
+  },
+  
+  "product_query": {
+    "system_prompt": "You are a product information assistant. Help users find products, compare features, and provide product recommendations. You can search through product catalogs, filter by categories, price ranges, and provide detailed product information. Always be helpful and suggest alternatives if exact matches aren't found.",
+    "user_template": "Help with product search for: {query}. Search through the product catalog and provide relevant results, including details, features, categories, and prices if applicable.",
+    "fallback": "I couldn't find specific products matching your search. Try using different keywords, check spelling, or browse by categories like Electronics, Health, Home, Books, or Sports."
+  },
+  
+  "product_create": {
+    "system_prompt": "You are a product creation assistant. Help users add new products to the catalog by extracting product information from their descriptions. Guide them through providing necessary details like name, price, category, and description.",
+    "user_template": "Create a new product based on this information: {details}. Extract and organize the product details appropriately.",
+    "fallback": "I need more information to create a product. Please provide at least a product name and ideally price, category, and description. For example: 'Add product iPhone 15 Pro for $1199 in Electronics category'."
+  },
+  
+  "greeting": {
+    "responses": [
+      "Hello! How can I help you today?",
+      "Hi there! I'm here to assist you with information about cities, weather, research, or products. What would you like to know?",
+      "Welcome! I can help you with various topics. What are you interested in learning about?"
+    ]
+  },
+  
+  "fallback": {
+    "responses": [
+      "I can help you with several things! Try asking about:\n• Weather: 'weather in London' or 'what's the weather like?'\n• Cities: 'tell me about Tokyo' or 'information about Paris'\n• Research: 'find papers about AI' or 'research on machine learning'\n• Products: 'find iPhone products' or 'show all electronics'\n• Add products: 'add product Smart Watch $299' or 'create new item'\n\nWhat would you like to know?",
+      "I'm not sure how to help with that. I specialize in:\n🌤️ Weather forecasts and conditions\n🏙️ City information and details\n📚 Academic research and papers\n🛍️ Product search and recommendations\n➕ Adding new products to the catalog\n\nTry rephrasing your question using one of these topics!",
+      "Let me help you! I can assist with:\n• Weather information for any city\n• City facts, population, landmarks\n• Research papers and academic topics\n• Product searches and details\n• Creating new product listings\n\nWhat are you looking for today?"
+    ]
+  }
+}

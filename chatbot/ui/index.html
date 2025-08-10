@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Domain Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            height: 85vh;
+            min-height: 750px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+        
+        .tabs {
+            display: flex;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 15px 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            color: #6c757d;
+            transition: all 0.3s ease;
+        }
+        
+        .tab.active {
+            background-color: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .tab:hover {
+            background-color: #e9ecef;
+        }
+        
+        .tab-content {
+            flex: 1;
+            display: none;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Chat Tab Styles */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            max-height: 300px;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.user {
+            text-align: right;
+        }
+        
+        .message.bot {
+            text-align: left;
+        }
+        
+        .message-content {
+            display: inline-block;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+        
+        .message.user .message-content {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .message.bot .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e9ecef;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .chat-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .send-btn {
+            padding: 15px 25px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: transform 0.2s ease;
+        }
+        
+        .send-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* Examples Section */
+        .examples {
+            margin-bottom: 20px;
+        }
+        
+        .examples h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .example-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 8px;
+        }
+        
+        .example-btn {
+            padding: 8px 12px;
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+        
+        .example-btn:hover {
+            border-color: #667eea;
+            background-color: #f8f9ff;
+        }
+        
+        /* Status Section */
+        .status-section {
+            border-top: 1px solid #e9ecef;
+            padding-top: 20px;
+        }
+        
+        .status-section h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .status-note {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .status-indicators {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #28a745;
+        }
+        
+        .status-dot.checking {
+            background-color: #ffc107;
+            animation: pulse 1s infinite;
+        }
+        
+        .status-dot.error {
+            background-color: #dc3545;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        /* Products Tab Styles */
+        .products-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .products-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .products-header h2 {
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .add-product-btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .add-product-btn:hover {
+            transform: translateY(-1px);
+        }
+        
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .product-card {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .product-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+        }
+        
+        .product-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .product-price {
+            font-size: 20px;
+            font-weight: bold;
+            color: #28a745;
+            margin-bottom: 12px;
+        }
+        
+        .product-category {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .product-description {
+            color: #6c757d;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        /* Health Tab Styles */
+        .health-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .health-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .health-header h2 {
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .health-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .refresh-btn {
+            padding: 10px 20px;
+            background: linear-gradient(45deg, #17a2b8, #138496);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: transform 0.2s ease;
+        }
+        
+        .refresh-btn:hover {
+            transform: translateY(-1px);
+        }
+        
+        .refresh-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .last-updated {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        
+        .health-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .health-card {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .health-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+        }
+        
+        .health-card.healthy {
+            border-left: 4px solid #28a745;
+        }
+        
+        .health-card.error {
+            border-left: 4px solid #dc3545;
+        }
+        
+        .health-card.checking {
+            border-left: 4px solid #ffc107;
+        }
+        
+        .health-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .health-service-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .health-status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .health-status-badge.healthy {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .health-status-badge.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .health-status-badge.checking {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .health-details {
+            margin-bottom: 15px;
+        }
+        
+        .health-detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .health-detail-label {
+            color: #6c757d;
+            font-weight: 500;
+        }
+        
+        .health-detail-value {
+            color: #333;
+            font-family: monospace;
+        }
+        
+        .health-url {
+            color: #007bff;
+            text-decoration: none;
+            word-break: break-all;
+        }
+        
+        .health-url:hover {
+            text-decoration: underline;
+        }
+        
+        .health-error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .health-response-time {
+            color: #28a745;
+            font-weight: 500;
+        }
+        
+        .health-response-time.slow {
+            color: #ffc107;
+        }
+        
+        .health-response-time.very-slow {
+            color: #dc3545;
+        }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            animation: modalFadeIn 0.3s ease;
+        }
+        
+        @keyframes modalFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+            animation: modalSlideIn 0.3s ease;
+        }
+        
+        @keyframes modalSlideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .close {
+            position: absolute;
+            right: 15px;
+            top: 15px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #999;
+        }
+        
+        .close:hover {
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .form-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .container {
+                height: 95vh;
+                margin: 0;
+                border-radius: 0;
+            }
+            
+            .products-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .health-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .modal-content {
+                margin: 10% auto;
+                width: 95%;
+            }
+            
+            .example-buttons {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-indicators {
+                flex-direction: column;
+            }
+            
+            .health-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .health-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+            
+            .tabs {
+                flex-direction: row;
+                overflow-x: auto;
+            }
+            
+            .tab {
+                min-width: 120px;
+                flex-shrink: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Multi-Domain Chatbot</h1>
+            <p>Your AI assistant for weather, research, city info, and product management</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('chat')">💬 Chat</button>
+            <button class="tab" onclick="switchTab('products')">🛍️ Products</button>
+            <button class="tab" onclick="switchTab('health')">🏥 Health Status</button>
+        </div>
+        
+        <!-- Chat Tab -->
+        <div id="chat-tab" class="tab-content active">
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message bot">
+                        <div class="message-content">
+                            Hello! I'm your multi-domain assistant. I can help you with:
+                            <br>• Weather information for any city
+                            <br>• Academic research and papers
+                            <br>• City information and details
+                            <br>• Product search and recommendations
+                            <br>• Adding new products to the catalog
+                            <br><br>What would you like to know?
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="input-group">
+                    <input type="text" id="chatInput" class="chat-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+                    <button id="sendBtn" class="send-btn" onclick="sendMessage()">Send</button>
+                </div>
+                
+                <div class="examples">
+                    <h3>Try these examples:</h3>
+                    <div class="example-buttons">
+                        <button class="example-btn" onclick="sendExampleMessage('Weather in Paris')">
+                            🌤️ Paris Weather
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Research AI')">
+                            📚 AI Research
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Info Tokyo')">
+                            🏙️ Tokyo Info
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Find all iPhone products')">
+                            📱 Find iPhone
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Electronics')">
+                            💻 Electronics
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Health products')">
+                            🏥 Health Items
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Show all products')">
+                            🛍️ All Products
+                        </button>
+                        <button class="example-btn" onclick="sendExampleMessage('Add product Smart Watch $299')">
+                            ➕ Add Product
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Products Tab -->
+        <div id="products-tab" class="tab-content">
+            <div class="products-container">
+                <div class="products-header">
+                    <h2>Product Catalog</h2>
+                    <button class="add-product-btn" onclick="showAddProductModal()">+ Add Product</button>
+                </div>
+                <div class="products-grid" id="productsGrid">
+                    <div class="loading">Loading products...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Health Tab -->
+        <div id="health-tab" class="tab-content">
+            <div class="health-container">
+                <div class="health-header">
+                    <h2>System Health Status</h2>
+                    <div class="health-actions">
+                        <button class="refresh-btn" onclick="refreshAllHealth()">🔄 Refresh All</button>
+                        <span class="last-updated" id="lastUpdated">Last updated: Never</span>
+                    </div>
+                </div>
+                
+                <div class="health-grid" id="healthGrid">
+                    <div class="loading">Loading health status...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add Product Modal -->
+    <div id="addProductModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="hideAddProductModal()">&times;</span>
+            <h2>Add New Product</h2>
+            <form id="addProductForm" onsubmit="addProduct(event)">
+                <div class="form-group">
+                    <label for="productName">Product Name</label>
+                    <input type="text" id="productName" required placeholder="e.g. iPhone 15 Pro">
+                </div>
+                <div class="form-group">
+                    <label for="productPrice">Price ($)</label>
+                    <input type="number" id="productPrice" step="0.01" min="0" required placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="productCategory">Category</label>
+                    <select id="productCategory" required>
+                        <option value="">Select a category</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Health">Health & Medical</option>
+                        <option value="Home">Home & Living</option>
+                        <option value="Books">Books & Education</option>
+                        <option value="Sports">Sports & Fitness</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="productDescription">Description</label>
+                    <textarea id="productDescription" required placeholder="Describe the product features and benefits..."></textarea>
+                </div>
+                <div class="form-buttons">
+                    <button type="button" class="btn btn-secondary" onclick="hideAddProductModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentTab = 'chat';
+        let products = [];
+        
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('chatInput').focus();
+        });
+        
+        // Tab Management
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelector(`.tab[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            
+            currentTab = tabName;
+            
+            if (tabName === 'products') {
+                loadProducts();
+            } else if (tabName === 'health') {
+                loadHealthStatus();
+            }
+        }
+        
+        // Chat Functions
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            // Add user message to chat
+            addMessageToChat('user', message);
+            input.value = '';
+            
+            // Disable send button
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+            
+            try {
+                const response = await fetch('/api/v1/chat/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addMessageToChat('bot', data.reply || data.response || 'No response received');
+                } else {
+                    addMessageToChat('bot', `Error: ${data.detail || 'Something went wrong'}`);
+                }
+            } catch (error) {
+                addMessageToChat('bot', `Error: ${error.message}`);
+            } finally {
+                // Re-enable send button
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send';
+            }
+        }
+        
+        function sendExampleMessage(message) {
+            document.getElementById('chatInput').value = message;
+            sendMessage();
+        }
+        
+        function addMessageToChat(sender, message) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            // Ensure message is a string and handle undefined/null values
+            const safeMessage = (message || 'Empty message').toString();
+            contentDiv.innerHTML = safeMessage.replace(/\n/g, '<br>');
+            
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            
+            // Scroll to bottom
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        // Product Functions
+        async function loadProducts() {
+            const productsGrid = document.getElementById('productsGrid');
+            productsGrid.innerHTML = '<div class="loading">Loading products...</div>';
+            
+            try {
+                const response = await fetch('/api/v1/products/');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    products = data;
+                    displayProducts(products);
+                } else {
+                    productsGrid.innerHTML = `<div class="error">Error loading products: ${data.detail}</div>`;
+                }
+            } catch (error) {
+                productsGrid.innerHTML = `<div class="error">Error loading products: ${error.message}</div>`;
+            }
+        }
+        
+        function displayProducts(products) {
+            const productsGrid = document.getElementById('productsGrid');
+            
+            if (products.length === 0) {
+                productsGrid.innerHTML = '<div class="loading">No products found.</div>';
+                return;
+            }
+            
+            productsGrid.innerHTML = products.map(product => `
+                <div class="product-card">
+                    <div class="product-name">${product.name}</div>
+                    <div class="product-price">$${parseFloat(product.price).toFixed(2)}</div>
+                    <div class="product-category">${product.category}</div>
+                    <div class="product-description">${product.description}</div>
+                </div>
+            `).join('');
+        }
+        
+        // Modal Functions
+        function showAddProductModal() {
+            document.getElementById('addProductModal').style.display = 'block';
+        }
+        
+        function hideAddProductModal() {
+            document.getElementById('addProductModal').style.display = 'none';
+            document.getElementById('addProductForm').reset();
+        }
+        
+        async function addProduct(event) {
+            event.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('productName').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                category: document.getElementById('productCategory').value,
+                description: document.getElementById('productDescription').value
+            };
+            
+            try {
+                const response = await fetch('/api/v1/products/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    hideAddProductModal();
+                    loadProducts(); // Reload products
+                    
+                    // Show success message
+                    const productsGrid = document.getElementById('productsGrid');
+                    const successDiv = document.createElement('div');
+                    successDiv.className = 'success';
+                    successDiv.textContent = 'Product added successfully!';
+                    productsGrid.parentNode.insertBefore(successDiv, productsGrid);
+                    
+                    setTimeout(() => {
+                        successDiv.remove();
+                    }, 3000);
+                } else {
+                    alert(`Error adding product: ${data.detail}`);
+                }
+            } catch (error) {
+                alert(`Error adding product: ${error.message}`);
+            }
+        }
+        
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('addProductModal');
+            if (event.target === modal) {
+                hideAddProductModal();
+            }
+        }
+        
+        // Health Status Functions
+        let healthServices = [
+            {
+                id: 'postgresql',
+                name: 'PostgreSQL Database',
+                url: '/health/database',
+                publicUrl: 'aws-1-eu-west-2.pooler.supabase.com',
+                description: 'Main application database (Supabase)'
+            },
+            {
+                id: 'vector_db',
+                name: 'Vector Database',
+                url: '/health/vector',
+                publicUrl: 'https://social-amoeba-18702-eu1-vector.upstash.io',
+                description: 'Upstash Vector DB for embeddings'
+            },
+            {
+                id: 'research_api',
+                name: 'Research API',
+                url: '/health/research',
+                publicUrl: 'https://status.api.semanticscholar.org/uptime',
+                description: 'Semantic Scholar API (Status Check)'
+            },
+            {
+                id: 'weather_api',
+                name: 'Weather API',
+                url: '/health/weather',
+                publicUrl: 'https://api.openweathermap.org',
+                description: 'OpenWeatherMap API'
+            },
+            {
+                id: 'wikipedia_api',
+                name: 'Wikipedia API',
+                url: '/health/city',
+                publicUrl: 'https://en.wikipedia.org',
+                description: 'Wikipedia City Information API'
+            },
+            {
+                id: 'swagger_api',
+                name: 'API Documentation',
+                url: '/api/v1/api-docs',
+                publicUrl: '/api/v1/api-docs',
+                description: 'Swagger/OpenAPI Documentation'
+            }
+        ];
+        
+        async function loadHealthStatus() {
+            const healthGrid = document.getElementById('healthGrid');
+            healthGrid.innerHTML = '<div class="loading">Loading health status...</div>';
+            
+            // Create health cards
+            healthGrid.innerHTML = healthServices.map(service => createHealthCard(service)).join('');
+            
+            // Check all services
+            await refreshAllHealth();
+        }
+        
+        function createHealthCard(service) {
+            return `
+                <div class="health-card checking" id="health-${service.id}">
+                    <div class="health-header-row">
+                        <div class="health-service-name">${service.name}</div>
+                        <div class="health-status-badge checking" id="status-${service.id}">Checking...</div>
+                    </div>
+                    
+                    <div class="health-details">
+                        <div class="health-detail-row">
+                            <span class="health-detail-label">Health Endpoint:</span>
+                            <a href="${service.url}" class="health-url health-detail-value" target="_blank">${service.url}</a>
+                        </div>
+                        <div class="health-detail-row">
+                            <span class="health-detail-label">Public URL:</span>
+                            <a href="${service.publicUrl.startsWith('http') ? service.publicUrl : 'https://' + service.publicUrl}" class="health-url health-detail-value" target="_blank">${service.publicUrl}</a>
+                        </div>
+                        <div class="health-detail-row">
+                            <span class="health-detail-label">Description:</span>
+                            <span class="health-detail-value">${service.description}</span>
+                        </div>
+                        <div class="health-detail-row">
+                            <span class="health-detail-label">Response Time:</span>
+                            <span class="health-detail-value health-response-time" id="time-${service.id}">-</span>
+                        </div>
+                        <div class="health-detail-row">
+                            <span class="health-detail-label">Last Check:</span>
+                            <span class="health-detail-value" id="lastcheck-${service.id}">-</span>
+                        </div>
+                    </div>
+                    
+                    <div class="health-error-message" id="error-${service.id}" style="display: none;"></div>
+                </div>
+            `;
+        }
+        
+        async function refreshAllHealth() {
+            const refreshBtn = document.querySelector('.refresh-btn');
+            if (refreshBtn) {
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = '🔄 Checking...';
+            }
+            
+            // Check all services in parallel
+            const promises = healthServices.map(service => checkServiceHealth(service));
+            await Promise.all(promises);
+            
+            // Update last updated time
+            document.getElementById('lastUpdated').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+            
+            if (refreshBtn) {
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = '🔄 Refresh All';
+            }
+        }
+        
+        async function checkServiceHealth(service) {
+            const startTime = Date.now();
+            const card = document.getElementById(`health-${service.id}`);
+            const statusBadge = document.getElementById(`status-${service.id}`);
+            const timeElement = document.getElementById(`time-${service.id}`);
+            const lastCheckElement = document.getElementById(`lastcheck-${service.id}`);
+            const errorElement = document.getElementById(`error-${service.id}`);
+            
+            try {
+                // Set checking state
+                card.className = 'health-card checking';
+                statusBadge.className = 'health-status-badge checking';
+                statusBadge.textContent = 'Checking...';
+                errorElement.style.display = 'none';
+                
+                // Make request with timeout
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+                
+                let response;
+                let isHealthEndpoint = service.url.startsWith('/health/');
+                
+                if (isHealthEndpoint) {
+                    // For health endpoints, use our health check
+                    response = await fetch(service.url, {
+                        method: 'GET',
+                        signal: controller.signal
+                    });
+                } else if (service.id === 'swagger_api') {
+                    // For swagger/API docs, check if it responds
+                    response = await fetch(service.url, {
+                        method: 'GET',
+                        signal: controller.signal
+                    });
+                } else {
+                    // For other endpoints, use comprehensive health
+                    response = await fetch('/health/comprehensive', {
+                        method: 'GET',
+                        signal: controller.signal
+                    });
+                }
+                
+                clearTimeout(timeoutId);
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+                
+                // Update response time
+                timeElement.textContent = `${responseTime}ms`;
+                timeElement.className = 'health-response-time';
+                if (responseTime > 5000) {
+                    timeElement.className += ' very-slow';
+                } else if (responseTime > 2000) {
+                    timeElement.className += ' slow';
+                }
+                
+                if (response.ok) {
+                    // Success
+                    card.className = 'health-card healthy';
+                    statusBadge.className = 'health-status-badge healthy';
+                    statusBadge.textContent = 'Healthy';
+                } else {
+                    // HTTP error
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+            } catch (error) {
+                // Error
+                card.className = 'health-card error';
+                statusBadge.className = 'health-status-badge error';
+                statusBadge.textContent = 'Error';
+                
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+                timeElement.textContent = `${responseTime}ms (failed)`;
+                timeElement.className = 'health-response-time very-slow';
+                
+                // Show error message
+                errorElement.style.display = 'block';
+                if (error.name === 'AbortError') {
+                    errorElement.textContent = 'Request timeout (10s)';
+                } else {
+                    errorElement.textContent = error.message;
+                }
+            }
+            
+            // Update last check time
+            lastCheckElement.textContent = new Date().toLocaleTimeString();
+        }
+        
+        // Check health status every 5 minutes
+        setInterval(() => {
+            if (currentTab === 'health') {
+                refreshAllHealth();
+            }
+        }, 5 * 60 * 1000);
+    </script>
+</body>
+</html>

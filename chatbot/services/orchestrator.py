@@ -1,8 +1,21 @@
-from __future__ import annotations
-from typing import Tuple, Dict, Any, Optional
-from sqlalchemy.orm import Session
-import logging
+"""
+Orchestrator Service Module
 
+Central orchestration service for handling multi-domain chat requests.
+Routes messages to appropriate services based on LLM-powered intent classification
+and generates responses using structured prompt templates.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from typing import Tuple, Dict, Any, Optional
+
+from sqlalchemy.orm import Session
+
+from services.llm_intent_classifier import classify_intent_llm
+from services.prompt_manager import get_prompt_manager
 from core.intent import classify_intent, get_supported_intents
 from core.config import settings
 from services.weather_service import WeatherService
@@ -10,20 +23,68 @@ from services.city_service import CityService
 from services.research_service import ResearchService
 from services.product_service import describe_product, create_product_from_text
 from services.llm.provider_factory import LLMProviderFactory
+from schemas.research import ResearchRequest
+from crud.product_repo import get_all_products
 
 
 logger = logging.getLogger(__name__)
 
 
-async def _llm_optional(prompt: str, provider_override: Optional[str] = None) -> str | None:
-    """Try to call LLM service if available"""
+async def _llm_optional(prompt: str, provider_override: Optional[str] = None) -> Optional[str]:
+    """
+    Try to call LLM service if available.
+    
+    Args:
+        prompt: The prompt to send to the LLM
+        provider_override: Optional provider to use instead of default
+        
+    Returns:
+        LLM response content or None if failed
+    """
     try:
         factory = LLMProviderFactory()
         provider = factory.create_client(provider_override)
-        response = await provider.generate_response(prompt)
+        
+        # Format as messages
+        messages = provider.format_prompt(None, prompt)
+        
+        response = await provider.complete(messages)
         return response.content
     except Exception as e:
         logger.warning(f"LLM call failed: {e}")
+        return None
+
+
+async def _generate_llm_response(
+    intent: str, 
+    context: Dict[str, Any], 
+    provider_override: Optional[str] = None
+) -> Optional[str]:
+    """
+    Generate LLM response using prompt templates.
+    
+    Args:
+        intent: Detected intent
+        context: Context data for the response
+        provider_override: Optional provider override
+        
+    Returns:
+        Generated response or None if failed
+    """
+    try:
+        prompt_manager = get_prompt_manager()
+        prompts = prompt_manager.get_domain_prompt(intent, **context)
+        
+        client = LLMProviderFactory().create_client(provider_override)
+        
+        # Format messages
+        messages = client.format_prompt(prompts["system_prompt"], prompts["user_prompt"])
+        
+        response = await client.complete(messages)
+        
+        return response.content
+    except Exception as e:
+        logger.warning(f"LLM response generation failed for intent {intent}: {e}")
         return None
 
 
@@ -33,8 +94,9 @@ async def handle_message(
     session_id: Optional[str] = None,
     user_id: Optional[str] = None,
     preserve_context: bool = False,
-    provider_override: Optional[str] = None
-) -> tuple[str, str, Dict[str, Any] | None]:
+    provider_override: Optional[str] = None,
+    use_llm_intent: bool = True
+) -> Tuple[str, str, Optional[Dict[str, Any]]]:
     """
     Handle incoming chat message and route to appropriate service.
     
@@ -45,6 +107,7 @@ async def handle_message(
         user_id: Optional user ID for personalization
         preserve_context: Whether to preserve conversation context
         provider_override: Override default LLM provider
+        use_llm_intent: Whether to use LLM-based intent classification
         
     Returns:
         Tuple of (reply, intent, metadata)
@@ -52,15 +115,39 @@ async def handle_message(
     try:
         logger.info(f"Processing message: {message[:100]}... (session: {session_id})")
         
-        # Classify intent
-        ir = classify_intent(message)
+        # Classify intent using LLM or fallback to regex
+        if use_llm_intent:
+            try:
+                ir = await classify_intent_llm(message, provider_override)
+                logger.info(f"LLM Intent: {ir.intent} (confidence: {ir.confidence})")
+            except Exception as e:
+                logger.warning(f"LLM intent classification failed: {e}, falling back to regex")
+                ir = classify_intent(message)
+        else:
+            ir = classify_intent(message)
         logger.info(f"Detected intent: {ir.intent} (confidence: {ir.confidence})")
 
         if ir.intent == "greet":
-            return "Hello! How can I help you today?", ir.intent, {
-                "confidence": ir.confidence,
-                "session_id": session_id
-            }
+            # Try LLM-based greeting response
+            llm_response = await _generate_llm_response(
+                "greet", 
+                {"message": message, "user_id": user_id},
+                provider_override
+            )
+            
+            if llm_response:
+                return llm_response, ir.intent, {
+                    "confidence": ir.confidence,
+                    "session_id": session_id,
+                    "response_type": "llm_generated"
+                }
+            else:
+                # Fallback to static response
+                return "Hello! How can I help you today?", ir.intent, {
+                    "confidence": ir.confidence,
+                    "session_id": session_id,
+                    "response_type": "fallback"
+                }
 
         if ir.intent == "weather":
             weather_service = WeatherService()
@@ -68,7 +155,6 @@ async def handle_message(
             
             # If no city extracted, try to extract from common patterns
             if not city:
-                import re
                 # Extract city name from common weather patterns
                 patterns = [
                     r"weather\s+(?:like\s+)?(?:in|for|of)\s+([a-zA-Z\s]+?)(?:\?|$)",
@@ -87,11 +173,34 @@ async def handle_message(
             
             try:
                 info = await weather_service.get_current_weather(city)
-                reply = f"Current weather in {info['city']}: {info['temperature']}°C, {info['description']}, humidity {info['humidity']}%."
+                
+                # Try LLM-based weather response
+                llm_response = await _generate_llm_response(
+                    "weather",
+                    {
+                        "query": message,
+                        "city": info['city'],
+                        "temperature": info['temperature'],
+                        "description": info['description'],
+                        "humidity": info['humidity'],
+                        "feels_like": info.get('feels_like', 'N/A')
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    # Fallback to structured response
+                    reply = f"Current weather in {info['city']}: {info['temperature']}°C, {info['description']}, humidity {info['humidity']}%."
+                    response_type = "fallback"
+                
                 return reply, ir.intent, {
                     "weather_data": info,
                     "confidence": ir.confidence,
-                    "session_id": session_id
+                    "session_id": session_id,
+                    "response_type": response_type
                 }
             except Exception as e:
                 logger.error(f"Weather service error: {e}")
@@ -103,7 +212,6 @@ async def handle_message(
             city = ir.entities.get("city")
             if not city:
                 # Try to extract city name from common patterns
-                import re
                 city_match = re.search(r'(about|of)\s+([a-zA-Z\s]+)', message, re.I)
                 if city_match:
                     city = city_match.group(2).strip()
@@ -116,16 +224,34 @@ async def handle_message(
             
             try:
                 info = await city_service.get_city_info(city)
-                # The service now returns a proper CityInfoResponse object
                 city_name = info.city
                 summary = info.summary
                 
-                reply = f"{city_name}: {summary[:200]}..." if summary and len(summary) > 200 else summary
+                # Try LLM-based city info response
+                llm_response = await _generate_llm_response(
+                    "city_info",
+                    {
+                        "query": message,
+                        "city": city_name,
+                        "summary": summary,
+                        "full_info": info.model_dump() if hasattr(info, 'model_dump') else str(info)
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    # Fallback to structured response
+                    reply = f"{city_name}: {summary[:200]}..." if summary and len(summary) > 200 else summary
+                    response_type = "fallback"
                 
                 return reply, ir.intent, {
                     "city_data": info.model_dump() if hasattr(info, 'model_dump') else str(info),
                     "confidence": ir.confidence,
-                    "session_id": session_id
+                    "session_id": session_id,
+                    "response_type": response_type
                 }
             except Exception as e:
                 logger.error(f"City service error: {e}")
@@ -135,8 +261,6 @@ async def handle_message(
             research_service = ResearchService()
             
             try:
-                from schemas.research import ResearchRequest
-                
                 request = ResearchRequest(
                     query=message,
                     limit=3,
@@ -146,20 +270,43 @@ async def handle_message(
                 result = await research_service.search_papers(request)
                 
                 if result.papers:
-                    summary = f"Found {len(result.papers)} research papers:\n"
-                    for paper in result.papers[:2]:  # Show top 2
-                        summary += f"• {paper.title}: {paper.summary[:100] if paper.summary else 'No summary'}...\n"
+                    # Prepare context for LLM
+                    papers_context = []
+                    for paper in result.papers[:3]:
+                        papers_context.append({
+                            "title": paper.title,
+                            "summary": paper.summary[:200] if paper.summary else "No summary",
+                            "authors": getattr(paper, 'authors', []),
+                            "year": getattr(paper, 'year', 'Unknown')
+                        })
                     
-                    # Try LLM to condense further if configured
-                    llm_summary = await _llm_optional(
-                        f"Summarize these research findings concisely: {summary}",
+                    # Try LLM-based research response
+                    llm_response = await _generate_llm_response(
+                        "research",
+                        {
+                            "query": message,
+                            "papers": papers_context,
+                            "total_found": len(result.papers)
+                        },
                         provider_override
                     )
                     
-                    return (llm_summary or summary), ir.intent, {
+                    if llm_response:
+                        reply = llm_response
+                        response_type = "llm_generated"
+                    else:
+                        # Fallback to structured response
+                        summary = f"Found {len(result.papers)} research papers:\n"
+                        for paper in result.papers[:2]:  # Show top 2
+                            summary += f"• {paper.title}: {paper.summary[:100] if paper.summary else 'No summary'}...\n"
+                        reply = summary
+                        response_type = "fallback"
+                    
+                    return reply, ir.intent, {
                         "research_data": result.model_dump() if hasattr(result, 'model_dump') else str(result),
                         "confidence": ir.confidence,
-                        "session_id": session_id
+                        "session_id": session_id,
+                        "response_type": response_type
                     }
                 else:
                     return f"No research papers found for: {message}", "research", None
@@ -174,7 +321,6 @@ async def handle_message(
             
             # If no name extracted, try to extract from common patterns
             if not name:
-                import re
                 # More comprehensive patterns for product search
                 patterns = [
                     r"(?:show\s+me|find|search\s+for?|get|look\s+for)\s+(?:all\s+)?([a-zA-Z0-9\s]+?)(?:\s+products?)?(?:\?|$)",
@@ -207,7 +353,6 @@ async def handle_message(
             
             # If name is just "all" or empty, show all products
             if not name or name.lower() in ['all', 'everything', 'products', 'show all', 'show', 'browse']:
-                from crud.product_repo import get_all_products
                 products = get_all_products(db, limit=10)
                 
                 if not products:
@@ -216,18 +361,46 @@ async def handle_message(
                         "session_id": session_id
                     }
                 
-                reply = f"Here are the available products ({len(products)} shown):\n\n"
-                for i, prod in enumerate(products, 1):
-                    reply += f"{i}. {prod.name} - ${float(prod.price):.2f} ({prod.category})\n"
-                    if prod.description:
-                        reply += f"   {prod.description[:80]}{'...' if len(prod.description) > 80 else ''}\n"
-                    reply += "\n"
+                # Try LLM-based product listing response
+                products_context = []
+                for prod in products:
+                    products_context.append({
+                        "name": prod.name,
+                        "price": float(prod.price),
+                        "category": prod.category,
+                        "description": prod.description[:100] if prod.description else ""
+                    })
+                
+                llm_response = await _generate_llm_response(
+                    "product",
+                    {
+                        "query": message,
+                        "search_type": "all_products",
+                        "products": products_context,
+                        "total_found": len(products)
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    # Fallback to structured response
+                    reply = f"Here are the available products ({len(products)} shown):\n\n"
+                    for i, prod in enumerate(products, 1):
+                        reply += f"{i}. {prod.name} - ${float(prod.price):.2f} ({prod.category})\n"
+                        if prod.description:
+                            reply += f"   {prod.description[:80]}{'...' if len(prod.description) > 80 else ''}\n"
+                        reply += "\n"
+                    response_type = "fallback"
                 
                 meta = {
                     "total_products": len(products),
                     "confidence": ir.confidence,
                     "session_id": session_id,
-                    "search_type": "all_products"
+                    "search_type": "all_products",
+                    "response_type": response_type
                 }
                 
                 return reply, ir.intent, meta
@@ -235,28 +408,47 @@ async def handle_message(
             # Search for specific products
             reply, meta = describe_product(db, name)
             
-            # Try to enhance with LLM for better conversational response
-            if meta and ir.confidence and ir.confidence > 0.7:
+            # Try LLM-based enhancement for product search results
+            if meta and meta.get("total_found", 0) > 0:
                 search_type = meta.get("search_type", "search")
                 total_found = meta.get("total_found", 0)
+                search_query = meta.get("search_query", name)
                 
-                if search_type == "category" and total_found > 1:
-                    llm_prompt = f"You found {total_found} products in the {meta.get('search_query', '')} category. Make the response more conversational and helpful. Here's the current response: {reply}"
-                    enhanced_reply = await _llm_optional(llm_prompt, provider_override)
-                    if enhanced_reply:
-                        reply = enhanced_reply
-                elif total_found > 1:
-                    llm_prompt = f"You found {total_found} products matching '{meta.get('search_query', '')}'. Make this product search response more conversational and helpful: {reply}"
-                    enhanced_reply = await _llm_optional(llm_prompt, provider_override)
-                    if enhanced_reply:
-                        reply = enhanced_reply
-            
-            if meta:
+                # Get product data for LLM context
+                products_data = meta.get("products", [])
+                
+                llm_response = await _generate_llm_response(
+                    "product",
+                    {
+                        "query": message,
+                        "search_type": search_type,
+                        "search_query": search_query,
+                        "products": products_data,
+                        "total_found": total_found,
+                        "original_response": reply
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    response_type = "fallback"
+                
                 meta.update({
                     "confidence": ir.confidence,
                     "session_id": session_id,
-                    "search_query": name
+                    "search_query": name,
+                    "response_type": response_type
                 })
+            else:
+                meta = {
+                    "confidence": ir.confidence,
+                    "session_id": session_id,
+                    "search_query": name,
+                    "response_type": "no_results"
+                }
             
             return reply, ir.intent, meta
 
@@ -264,29 +456,77 @@ async def handle_message(
             details = ir.entities.get("details") or message.strip()
             reply, meta = create_product_from_text(db, details)
             
+            # Try LLM-based product creation response
+            if meta and meta.get("success"):
+                product_data = meta.get("product", {})
+                llm_response = await _generate_llm_response(
+                    "product_create",
+                    {
+                        "query": message,
+                        "product_name": product_data.get("name", ""),
+                        "product_price": product_data.get("price", ""),
+                        "product_category": product_data.get("category", ""),
+                        "success": True,
+                        "original_response": reply
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    response_type = "fallback"
+            else:
+                # For failed creation, also try LLM for better error message
+                llm_response = await _generate_llm_response(
+                    "product_create",
+                    {
+                        "query": message,
+                        "success": False,
+                        "error": meta.get("error", "") if meta else "Unknown error",
+                        "original_response": reply
+                    },
+                    provider_override
+                )
+                
+                if llm_response:
+                    reply = llm_response
+                    response_type = "llm_generated"
+                else:
+                    response_type = "fallback"
+            
             if meta:
                 meta.update({
                     "confidence": ir.confidence,
-                    "session_id": session_id
+                    "session_id": session_id,
+                    "response_type": response_type
                 })
             
             return reply, ir.intent, meta
 
         # fallback: ask LLM if available
-        llm_response = await _llm_optional(
-            f"User message: '{message}'. This is a multi-domain chatbot that can help with weather, city information, research papers, and product searches. Please provide a helpful response or guide the user to ask about these topics.",
+        llm_response = await _generate_llm_response(
+            "fallback",
+            {
+                "query": message,
+                "user_id": user_id,
+                "available_services": ["weather", "city information", "research papers", "product search"]
+            },
             provider_override
         )
+        
         if llm_response:
             return llm_response, "llm", {
                 "provider": provider_override or settings.LLM_PROVIDER,
-                "session_id": session_id
+                "session_id": session_id,
+                "response_type": "llm_generated"
             }
             
         return (
             "I can help you with several things! Try asking about:\n• Weather: 'weather in London' or 'what's the weather like?'\n• Cities: 'tell me about Tokyo' or 'information about Paris'\n• Research: 'find papers about AI' or 'research on machine learning'\n• Products: 'find iPhone products', 'show electronics', or 'show all products'\n• Add products: 'add product Smart Watch $299' or 'create new item'\n\nWhat would you like to know?",
             "fallback",
-            {"session_id": session_id}
+            {"session_id": session_id, "response_type": "static"}
         )
         
     except Exception as e:

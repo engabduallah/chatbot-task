@@ -1,21 +1,47 @@
+"""
+Product Service Module
+
+Handles product search, creation, and management operations.
+Provides natural language processing for product queries and creation.
+"""
+
 from __future__ import annotations
-from sqlalchemy.orm import Session
-from crud.product_repo import get_product_by_name, create_product, search_products
-from schemas.product import ProductCreate
+
 import re
 from decimal import Decimal
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Tuple, Optional
+
+from sqlalchemy.orm import Session
+
+from crud.product_repo import (
+    get_product_by_name, 
+    create_product, 
+    search_products,
+    get_products_by_category
+)
+from schemas.product import ProductCreate
 
 
-def describe_product(db: Session, name: str) -> tuple[str, dict | None]:
-    """Enhanced product search that handles various search patterns"""
+# Constants
+PRODUCT_CATEGORIES = ['electronics', 'health', 'home', 'books', 'sports', 'other']
+
+
+def describe_product(db: Session, name: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """
+    Enhanced product search that handles various search patterns.
+    
+    Args:
+        db: Database session
+        name: Product name or search query
+        
+    Returns:
+        Tuple of (response_message, metadata_dict)
+    """
     # Clean the search query
     search_query = clean_product_query(name)
     
     # Check if this is a category search
-    categories = ['electronics', 'health', 'home', 'books', 'sports', 'other']
-    if search_query.lower() in categories:
-        from crud.product_repo import get_products_by_category
+    if search_query.lower() in PRODUCT_CATEGORIES:
         products = get_products_by_category(db, search_query, limit=10)
         
         if not products:
@@ -99,17 +125,25 @@ def describe_product(db: Session, name: str) -> tuple[str, dict | None]:
 
 
 def clean_product_query(query: str) -> str:
-    """Clean and normalize product search query"""
+    """
+    Clean and normalize product search query.
+    
+    Args:
+        query: Raw search query string
+        
+    Returns:
+        Cleaned query string or "all" for show-all patterns
+    """
     # Check for "show all" or "all products" patterns first
     if re.search(r'\b(show\s+all|all\s+products?|everything|browse\s+all)\b', query, re.I):
         return "all"
     
-    # Remove common search words
-    stop_words = [
+    # Define stop words to remove
+    stop_words = {
         'find', 'show', 'search', 'get', 'looking', 'want', 'need',
         'products', 'product', 'items', 'item', 'for', 'me',
         'please', 'can', 'you'
-    ]
+    }
     
     # Convert to lowercase and split
     words = query.lower().split()
@@ -241,8 +275,17 @@ def extract_product_info(text: str) -> Dict[str, Any]:
     return info
 
 
-def create_product_from_text(db: Session, text: str) -> tuple[str, dict | None]:
-    """Create a product from natural language text"""
+def create_product_from_text(db: Session, text: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """
+    Create a product from natural language text.
+    
+    Args:
+        db: Database session
+        text: Natural language text describing the product
+        
+    Returns:
+        Tuple of (response_message, metadata_dict)
+    """
     
     try:
         # Extract product information

@@ -39,7 +39,9 @@ async def ask(
             message=req.message,
             db=db,
             session_id=req.session_id,
-            user_id=req.user_id
+            user_id=req.user_id,
+            provider_override=req.provider_override,
+            use_llm_intent=req.use_llm_intent
         )
         
         return ChatResponse(

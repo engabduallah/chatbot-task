@@ -1,37 +1,46 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-slim-buster
-
-# Set the working directory in the container
-WORKDIR /app
-
-# Copy the application code to the container
-COPY . /app
-COPY requirements.txt /app
-
-# Create a virtual environment and install dependencies
-RUN python -m venv /app/venv \
-    && . /app/venv/bin/activate \
-    && pip install --no-cache-dir -r /app/requirements.txt
-
-# Add a non-root user and group and set permissions
-RUN groupadd --gid 1001 appgroup \
-    && useradd --uid 1001 --gid appgroup --no-create-home --shell /sbin/nologin appuser
-
-# Ensure the application folder is owned by the non-root user
-RUN chown -R 1001:1001 /usr/local \
-    && chown -R 1001:1001 /tmp \
-    && chown -R 1001:1001 /app
-
-# Switch to the non-root user
-USER 1001
-
-# Expose the application port
-EXPOSE 9443
+# Multi-Stage Dockerfile for Chatbot Backend
+FROM python:3.12-slim
 
 # Set environment variables
-ENV PATH="/app/venv/bin:$PATH"
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# CMD ["/bin/sh", "-c", "echo '🔄 Applying database migrations...' && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 9443 --timeout-keep-alive 7200 --no-access-log"]
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Command to run the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "9443", "--timeout-keep-alive", "7200", "--no-access-log"]
+# Create app user
+RUN groupadd --gid 1001 appgroup && \
+    useradd --uid 1001 --gid appgroup --no-create-home --shell /bin/bash appuser
+
+# Set working directory
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories and set permissions
+RUN mkdir -p /app/logs && \
+    chown -R appuser:appgroup /app
+
+# Switch to non-root user
+USER appuser
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Start command
+CMD ["sh", "-c", "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000"]

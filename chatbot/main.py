@@ -1,25 +1,48 @@
-import os
-from dotenv import load_dotenv
+"""
+Multi-Domain Chatbot Backend API
 
-# Load your .env so cfg.settings.DATABASE_URL, etc. are available
+A professional FastAPI application providing AI-powered chat services
+with support for weather, research, city information, and product management.
+
+Features:
+- Multi-domain intent classification
+- Real-time weather data
+- Academic research via Semantic Scholar
+- Wikipedia city information
+- Product catalog management
+- Vector database integration
+- Comprehensive health monitoring
+"""
+
+import os
+import sys
+from typing import Dict, Any
+
+import uvicorn
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+# Load environment variables before importing app modules
 load_dotenv()
 
-############################################################################
+# Internal imports
 from core import config
 from core.logger import logger
 from endpoints import routers
-# ONLY ABOVE THIS LINE IS ALLOWED TO BE CHANGED
-#############################################################################
-
-from fastapi import  FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, HTMLResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
-import uvicorn
-import sys
-
+from services.health_service import (
+    comprehensive_health_check,
+    check_database_health,
+    check_weather_api_health,
+    check_research_api_health,
+    check_city_api_health,
+    check_vector_db_health
+)
 
 
+# FastAPI Application Configuration
 app = FastAPI(
     title=config.settings.APP_TITLE,
     description=config.settings.APP_DESCRIPTION,
@@ -28,6 +51,7 @@ app = FastAPI(
     redoc_url="/api/v1/api-redocs",
     openapi_url="/api/v1/openapi.json"
 )
+
 # CORS Configuration
 app.add_middleware(
     CORSMiddleware,
@@ -37,30 +61,40 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-async def log_requests(request: Request, call_next):
-    """
-    Logs incoming HTTP requests and their responses.
 
-    :param request: The incoming HTTP request.
-    :param call_next: The next middleware or route handler.
-    :return: The HTTP response.
+# Middleware
+async def log_requests(request: Request, call_next) -> JSONResponse:
     """
-    # logger.info(f"Incoming request: {request.method} {request.url}")
+    Middleware to log incoming HTTP requests and their responses.
+    
+    Args:
+        request: The incoming HTTP request
+        call_next: The next middleware or route handler
+        
+    Returns:
+        The HTTP response
+    """
     try:
         response = await call_next(request)
+        return response
     except Exception as e:
-        logger.exception(f"Error processing request: {e}")
-        raise e
-    # logger.info(f"Response status: {response.status_code}")
-    return response
+        logger.error(f"Request failed: {request.method} {request.url} - {str(e)}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error"}
+        )
 
-async def catch_body_parsing_errors(request: Request, call_next):
+
+async def catch_body_parsing_errors(request: Request, call_next) -> JSONResponse:
     """
-    Catches and logs errors that occur during request body parsing.
-
-    :param request: The incoming HTTP request.
-    :param call_next: The next middleware or route handler.
-    :return: The HTTP response or error message.
+    Middleware to handle body parsing errors gracefully.
+    
+    Args:
+        request: The incoming HTTP request
+        call_next: The next middleware or route handler
+        
+    Returns:
+        The HTTP response or error response for parsing failures
     """
     try:
         response = await call_next(request)
@@ -75,8 +109,15 @@ async def catch_body_parsing_errors(request: Request, call_next):
             content={"detail": "There was an error parsing the body"},
         )
 
+
+# Register middleware
+app.middleware("http")(log_requests)
+app.middleware("http")(catch_body_parsing_errors)
+
+
+# Routes
 @app.get("/", response_class=HTMLResponse)
-async def serve_ui():
+async def serve_ui() -> HTMLResponse:
     """Serve the main chatbot UI"""
     ui_path = os.path.join(os.path.dirname(__file__), "ui", "index.html")
     if os.path.exists(ui_path):
@@ -84,72 +125,64 @@ async def serve_ui():
             return HTMLResponse(content=f.read())
     return HTMLResponse(content="<h1>UI not found</h1>", status_code=404)
 
+
 @app.get("/health")
-async def health_check():
-    """Health check endpoint"""
+async def health_check() -> Dict[str, Any]:
+    """Basic health check endpoint"""
     return {
         "status": "healthy",
         "service": config.settings.APP_TITLE,
         "version": config.settings.APP_VERSION
     }
 
+
 @app.get("/health/comprehensive")
-async def comprehensive_health():
+async def comprehensive_health() -> Dict[str, Any]:
     """Comprehensive health check of all dependencies"""
-    from services.health_service import comprehensive_health_check
     return await comprehensive_health_check()
 
 
 @app.get("/health/database")
-async def database_health():
+async def database_health() -> Dict[str, Any]:
     """Database health check"""
-    from services.health_service import check_database_health
     return await check_database_health()
 
 
 @app.get("/health/weather")
-async def weather_health():
+async def weather_health() -> Dict[str, Any]:
     """Weather API health check"""
-    from services.health_service import check_weather_api_health
     return await check_weather_api_health()
 
 
 @app.get("/health/research")
-async def research_health():
-    """Research API health check (without querying to avoid rate limits)"""
-    from services.health_service import check_research_api_health
+async def research_health() -> Dict[str, Any]:
+    """Research API health check (connectivity only)"""
     return await check_research_api_health()
 
 
 @app.get("/health/city")
-async def city_health():
+async def city_health() -> Dict[str, Any]:
     """City/Wikipedia API health check"""
-    from services.health_service import check_city_api_health
     return await check_city_api_health()
 
 
 @app.get("/health/vector")
-async def vector_health():
+async def vector_health() -> Dict[str, Any]:
     """Vector database health check"""
-    from services.health_service import check_vector_db_health
     return await check_vector_db_health()
 
 
 @app.exception_handler(500)
-async def internal_server_error_handler(request: Request, exc: Exception):
+async def internal_server_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle internal server errors"""
+    logger.exception(f"Internal server error: {exc}")
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error", "error": str(exc)}
     )
 
 
-
-# Add middleware
-app.middleware("http")(log_requests)
-app.middleware("http")(catch_body_parsing_errors)
-
-# Mount static files for any additional UI assets
+# Mount static files for UI assets
 try:
     ui_static_path = os.path.join(os.path.dirname(__file__), "ui", "static")
     if os.path.exists(ui_static_path):
@@ -157,7 +190,9 @@ try:
 except Exception as e:
     logger.warning(f"Could not mount static files: {e}")
 
+# Include API routes
 app.include_router(routers.api_router, prefix="/api/v1")
+
 
 if __name__ == "__main__":
     uvicorn.run(

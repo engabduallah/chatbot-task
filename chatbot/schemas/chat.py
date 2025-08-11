@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from .common import BaseResponse
+from core.config import settings
 
 
 class Source(BaseModel):
@@ -26,6 +27,7 @@ class ChatRequest(BaseModel):
     provider_override: Optional[str] = Field(None, description="Override default LLM provider")
     include_sources: bool = Field(False, description="Include source references in response")
     stream: bool = Field(False, description="Stream response in real-time")
+    use_llm_intent: bool = Field(default_factory=lambda: settings().USE_LLM_INTENT, description="Use LLM-based intent classification instead of regex")
 
 
 class ChatResponse(BaseResponse):

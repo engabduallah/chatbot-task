@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     
     # LLM Configuration
     LLM_PROVIDER: str = "custom_http"  # custom_http, ollama_local, ollama_remote, openai, deepseek
+    USE_LLM_INTENT: bool = False  # Toggle between LLM-based and regex-based intent classification
     
     # Custom LLM (llmar.net)
     CUSTOM_LLM_API_URL: Optional[str] = None

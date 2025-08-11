@@ -1,0 +1,34 @@
+# Authors
+
+This file lists all contributors to the Intelligent Multi-Domain Chatbot project.
+
+## Project Owner and Main Developer
+
+**Abduallah Damash** ([engabduallah](https://www.linkedin.com/in/engabduallah/))
+- GitHub: @engabduallah
+- Role: Project Owner, Lead Developer
+- Contributions: Initial project setup, core architecture, API development, database design, LLM integration, vector embeddings, and overall project maintenance
+
+## Contributors
+
+Currently, this is a solo project developed by Abdullah Eng. 
+
+If you would like to contribute to this project, please:
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+All contributors will be acknowledged here upon successful contributions.
+
+## Acknowledgments
+
+Special thanks to:
+- The FastAPI community for the excellent web framework
+- The SQLAlchemy team for the robust ORM
+- OpenAI, Ollama, and other LLM providers for AI capabilities
+- The Python community for the rich ecosystem of libraries
+
+---
+
+For questions or collaboration opportunities, please reach out through GitHub issues or pull requests or https://www.linkedin.com/in/engabduallah/.

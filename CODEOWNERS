@@ -1,0 +1,43 @@
+# Global owner
+* @engabduallah
+
+# Core application files
+/chatbot/core/ @engabduallah
+/chatbot/main.py @engabduallah
+
+# Database and migrations
+/chatbot/alembic/ @engabduallah
+/chatbot/models/ @engabduallah
+/chatbot/crud/ @engabduallah
+
+# API endpoints
+/chatbot/endpoints/ @engabduallah
+/chatbot/schemas/ @engabduallah
+
+# Services and business logic
+/chatbot/services/ @engabduallah
+
+# Configuration files
+/chatbot/pyproject.toml @engabduallah
+/chatbot/requirements.* @engabduallah
+/chatbot/Dockerfile @engabduallah
+/chatbot/docker-compose.* @engabduallah
+/chatbot/vercel.json @engabduallah
+
+# Scripts
+/chatbot/scripts/ @engabduallah
+
+# Tests
+/chatbot/tests/ @engabduallah
+
+# Documentation
+README.md @engabduallah
+LICENSE @engabduallah
+
+# Environment configuration
+/chatbot/.env* @engabduallah
+
+# Git configuration
+.gitignore @engabduallah
+CODEOWNERS @engabduallah
+AUTHORS @engabduallah
